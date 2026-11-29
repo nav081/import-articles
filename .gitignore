@@ -1,0 +1,31 @@
+# .NET build output and tooling
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+*.user
+*.suo
+*.DotSettings.user
+
+# Angular / Node
+**/node_modules/
+frontend/dist/
+frontend/.angular/
+npm-debug.log*
+
+# Uploaded article images (runtime data)
+backend/ImportArticles.Api/uploads/
+
+# Local secrets and environment files
+.env
+.env.*
+*.pfx
+*.p12
+secrets.json
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

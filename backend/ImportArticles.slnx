@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ImportArticles.Api/ImportArticles.Api.csproj" />
+  <Project Path="ImportArticles.Tests/ImportArticles.Tests.csproj" />
+</Solution>

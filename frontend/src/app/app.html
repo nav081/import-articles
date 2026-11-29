@@ -1,0 +1,60 @@
+<header class="site-header">
+  <div class="container bar">
+    <a routerLink="/" class="brand">Import Articles</a>
+    <nav class="main-nav">
+      <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active">Products</a>
+      <a routerLink="/articles" routerLinkActive="active">Articles</a>
+      @if (auth.isLoggedIn()) {
+        <a routerLink="/account" routerLinkActive="active">My account</a>
+      }
+      @if (auth.has(perm.adminAccess)) {
+        <a routerLink="/admin" routerLinkActive="active">Admin</a>
+      }
+    </nav>
+    <div class="auth">
+      @if (auth.user(); as u) {
+        <span class="muted">{{ u.displayName }}</span>
+        <button class="btn btn-ghost" (click)="logout()">Log out</button>
+      } @else {
+        <a routerLink="/login" class="btn btn-ghost">Log in</a>
+      }
+    </div>
+  </div>
+</header>
+
+<main class="container main">
+  <router-outlet />
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <strong class="footer-brand">{{ site.company()?.name }}</strong>
+      <p>{{ site.company()?.tagline }}</p>
+      <p>{{ site.company()?.address }}</p>
+    </div>
+    <div>
+      <h4>Contact</h4>
+      <p>Email: <a href="mailto:{{ site.company()?.email }}">{{ site.company()?.email }}</a></p>
+      <p>Phone: {{ site.company()?.phone }}</p>
+      <p>WhatsApp: {{ site.company()?.whatsAppNumber }}</p>
+    </div>
+    <div>
+      <h4>Certificates &amp; registration</h4>
+      <p>GST: {{ site.company()?.gstNumber }}</p>
+      <p>IEC: {{ site.company()?.iecCode }}</p>
+      <p>{{ site.company()?.certificateTitle }}: {{ site.company()?.certificateNumber }}</p>
+    </div>
+    <div>
+      <h4>Site</h4>
+      <p><a routerLink="/">Products</a></p>
+      <p><a routerLink="/articles">Articles</a></p>
+      <p><a routerLink="/sitemap">HTML sitemap</a></p>
+      <p><a href="/sitemap.xml">XML sitemap</a></p>
+    </div>
+  </div>
+  <div class="container copyright">
+    © {{ site.company()?.copyrightYearFrom }}{{ site.company()?.copyrightYearFrom !== year ? '–' + year : '' }}
+    {{ site.company()?.copyrightHolder }}. All rights reserved.
+  </div>
+</footer>
