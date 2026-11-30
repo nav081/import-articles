@@ -12,6 +12,8 @@ export const routes: Routes = [
   { path: 'checkout/cancel', data: { cancelled: true }, loadComponent: () => import('./pages/checkout-result').then((m) => m.CheckoutResult) },
   { path: 'login', loadComponent: () => import('./pages/login').then((m) => m.Login) },
   { path: 'account', canActivate: [authGuard], loadComponent: () => import('./pages/account').then((m) => m.Account) },
+  { path: 'account/orders', canActivate: [authGuard], loadComponent: () => import('./pages/account-orders').then((m) => m.AccountOrders) },
+  { path: 'account/addresses', canActivate: [authGuard], loadComponent: () => import('./pages/account-addresses').then((m) => m.AccountAddresses) },
   {
     path: 'admin',
     canActivate: [permissionGuard(Perm.adminAccess)],

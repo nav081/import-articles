@@ -1,25 +1,83 @@
 <header class="site-header">
   <div class="container bar">
-    <a routerLink="/" class="brand">Import Articles</a>
-    <nav class="main-nav">
-      <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active">Products</a>
-      <a routerLink="/articles" routerLinkActive="active">Articles</a>
-      @if (auth.isLoggedIn()) {
-        <a routerLink="/account" routerLinkActive="active">My account</a>
+    <a routerLink="/" class="brand">Import <span>Articles</span></a>
+    <div class="search-box" (focusout)="onSearchFocusOut($event)">
+      <form class="header-search" role="search" (ngSubmit)="search()">
+        <select name="category" [(ngModel)]="searchCategory" aria-label="Category">
+          <option value="">All</option>
+          @for (c of categories(); track c.id) {
+            <option [value]="c.slug">{{ c.name }}</option>
+          }
+        </select>
+        <input
+          name="q"
+          [(ngModel)]="searchQuery"
+          (ngModelChange)="onQueryChange($event)"
+          (focus)="suggestOpen.set(true)"
+          (keydown.escape)="closeSuggestions()"
+          placeholder="Search products and articles"
+          aria-label="Search"
+          autocomplete="off"
+        />
+        <button type="submit" class="search-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <span>Search</span>
+        </button>
+      </form>
+      @if (suggestOpen() && suggestions().length) {
+        <ul class="suggest" role="listbox">
+          @for (s of suggestions(); track s.id) {
+            <li role="option">
+              <a [routerLink]="['/articles', s.slug]" (click)="closeSuggestions()">
+                <span class="suggest-thumb">
+                  @if (s.images[0]; as img) {
+                    <img [src]="img.url" [alt]="s.title" />
+                  }
+                </span>
+                <span class="suggest-text">
+                  <strong>{{ s.title }}</strong>
+                  <small class="muted">{{ s.categoryName }}</small>
+                </span>
+                @if (fromPrice(s); as price) {
+                  <span class="suggest-price num">from {{ formatInr(price) }}</span>
+                }
+              </a>
+            </li>
+          } @empty {
+            <li class="suggest-empty muted">No matches</li>
+          }
+          <li class="suggest-all">
+            <button type="button" (click)="search()">See all results for "{{ searchQuery.trim() }}"</button>
+          </li>
+        </ul>
       }
-      @if (auth.has(perm.adminAccess)) {
-        <a routerLink="/admin" routerLinkActive="active">Admin</a>
-      }
-    </nav>
+    </div>
     <div class="auth">
       @if (auth.user(); as u) {
-        <span class="muted">{{ u.displayName }}</span>
-        <button class="btn btn-ghost" (click)="logout()">Log out</button>
+        <a routerLink="/account" class="header-link"><small>Hello, {{ u.displayName }}</small><strong>Account &amp; Lists</strong></a>
+        <a routerLink="/account/orders" class="header-link"><small>Track</small><strong>Orders</strong></a>
+        @if (auth.has(perm.adminAccess)) {
+          <a routerLink="/admin" class="header-link"><small>Manage</small><strong>Admin</strong></a>
+        }
+        <a href="#" class="header-link" (click)="logout($event)"><small>Signed in</small><strong>Log out</strong></a>
       } @else {
-        <a routerLink="/login" class="btn btn-ghost">Log in</a>
+        <a routerLink="/login" class="header-link"><small>Hello, sign in</small><strong>Account &amp; Lists</strong></a>
+        <a routerLink="/login" class="header-link"><small>Returns</small><strong>&amp; Orders</strong></a>
       }
     </div>
   </div>
+  <nav class="subnav">
+    <div class="container">
+      <a routerLink="/" [queryParams]="{ category: null }">All products</a>
+      @for (c of categories(); track c.id) {
+        <a routerLink="/" [queryParams]="{ category: c.slug }">{{ c.name }}</a>
+      }
+      <a routerLink="/articles">Articles</a>
+    </div>
+  </nav>
 </header>
 
 <main class="container main">
@@ -27,6 +85,7 @@
 </main>
 
 <footer class="site-footer">
+  <a href="#" class="back-to-top" (click)="scrollToTop($event)">Back to top</a>
   <div class="container footer-grid">
     <div>
       <strong class="footer-brand">{{ site.company()?.name }}</strong>

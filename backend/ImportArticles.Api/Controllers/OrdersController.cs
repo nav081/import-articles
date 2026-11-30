@@ -48,6 +48,10 @@ public class OrdersController(AppDb db, PaymentSettingsService payments, AccessS
         var profile = await access.GetProfileAsync(userId, ct);
         if (profile is null) return Unauthorized();
 
+        var owner = await db.Users.Find(u => u.Id == userId).FirstOrDefaultAsync(ct);
+        var address = owner?.Addresses.FirstOrDefault(a => a.Id == request.AddressId);
+        if (address is null) return BadRequest(new { error = "Choose a delivery address before paying." });
+
         var order = new Order
         {
             UserId = userId,
@@ -59,6 +63,7 @@ public class OrdersController(AppDb db, PaymentSettingsService payments, AccessS
             Amount = decimal.Round(unitPrice * request.Quantity, 2),
             Currency = currency,
             Gateway = gateway.Name,
+            ShippingAddress = address,
         };
         await db.Orders.InsertOneAsync(order, cancellationToken: ct);
 

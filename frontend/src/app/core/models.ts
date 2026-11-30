@@ -126,6 +126,22 @@ export interface Sitemap {
   articles: SitemapEntry[];
 }
 
+export interface UserAddress {
+  id: string;
+  label: string;
+  fullName: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  pincode: string;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export type AddressRequest = Omit<UserAddress, 'id' | 'isDefault' | 'createdAt'> & { isDefault: boolean };
+
 export interface Order {
   id: string;
   userId: string;
@@ -138,6 +154,7 @@ export interface Order {
   currency: string;
   gateway: string;
   status: 'Pending' | 'Paid';
+  shippingAddress?: UserAddress | null;
   gatewayOrderId?: string | null;
   gatewayPaymentId?: string | null;
   createdAt: string;

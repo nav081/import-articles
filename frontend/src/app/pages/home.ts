@@ -1,8 +1,7 @@
 import { Component, DestroyRef, ElementRef, OnInit, ViewChild, AfterViewInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
-import { Article, Category, ListResponse, PriceTier } from '../core/models';
+import { Article, ListResponse, PriceTier } from '../core/models';
 import { SiteService } from '../core/site';
 import { formatCount, formatInr } from '../core/format';
 
@@ -10,23 +9,9 @@ const PAGE_SIZE = 12;
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink],
   template: `
-    <section class="hero">
-      <h1>Source products from China, landed in India</h1>
-      <p class="muted">Factory prices with door-to-door delivery, duty and GST handled for you.</p>
-      <form class="search" (ngSubmit)="search()">
-        <input name="q" [(ngModel)]="query" placeholder="Search products" />
-        <button class="btn" type="submit">Search</button>
-      </form>
-    </section>
-
-    <div class="chips">
-      <button class="chip" [class.active]="!activeCategory()" (click)="pickCategory('')">All</button>
-      @for (c of categories(); track c.id) {
-        <button class="chip" [class.active]="activeCategory() === c.slug" (click)="pickCategory(c.slug)">{{ c.name }}</button>
-      }
-    </div>
+    <h1 class="page-title">{{ heading() }}</h1>
 
     <div class="product-grid">
       @for (a of articles(); track a.id) {
@@ -70,6 +55,7 @@ const PAGE_SIZE = 12;
 })
 export class Home implements OnInit, AfterViewInit {
   private readonly api = inject(Api);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly site = inject(SiteService);
   protected readonly formatInr = formatInr;
@@ -77,21 +63,23 @@ export class Home implements OnInit, AfterViewInit {
 
   @ViewChild('sentinel') private sentinel?: ElementRef<HTMLElement>;
 
-  readonly categories = signal<Category[]>([]);
   readonly articles = signal<Article[]>([]);
   readonly activeCategory = signal('');
+  readonly activeQuery = signal('');
   readonly loading = signal(false);
   readonly total = signal(0);
   readonly hasMore = computed(() => this.articles().length < this.total());
+  readonly heading = computed(() => (this.activeQuery() ? `Results for "${this.activeQuery()}"` : 'Products from China, landed in India'));
 
-  query = '';
-  private activeQuery = '';
   private page = 0;
 
   ngOnInit(): void {
     this.site.load();
-    this.api.get<Category[]>('categories').subscribe((c) => this.categories.set(c));
-    this.reset();
+    this.route.queryParamMap.subscribe((params) => {
+      this.activeCategory.set(params.get('category') ?? '');
+      this.activeQuery.set((params.get('q') ?? '').trim());
+      this.reset();
+    });
   }
 
   ngAfterViewInit(): void {
@@ -112,23 +100,13 @@ export class Home implements OnInit, AfterViewInit {
     return a.priceTiers.reduce((best, t) => (t.unitPriceInr < best.unitPriceInr ? t : best));
   }
 
-  pickCategory(slug: string): void {
-    this.activeCategory.set(slug);
-    this.reset();
-  }
-
-  search(): void {
-    this.activeQuery = this.query.trim();
-    this.reset();
-  }
-
   loadMore(): void {
     if (this.loading()) return;
     this.loading.set(true);
     this.api
       .get<ListResponse<Article>>('articles', {
         category: this.activeCategory(),
-        q: this.activeQuery,
+        q: this.activeQuery(),
         page: this.page + 1,
         pageSize: PAGE_SIZE,
       })

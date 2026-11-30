@@ -32,7 +32,18 @@ public record ListResponse<T>(IReadOnlyList<T> Items, long Total, int Page, int 
 
 public record CategoryRequest(string Name, string Description);
 
-public record CreateOrderRequest(string ArticleId, int Quantity, string Gateway);
+public record CreateOrderRequest(string ArticleId, int Quantity, string Gateway, string AddressId);
+
+public record AddressRequest(
+    string Label,
+    string FullName,
+    string Phone,
+    string Line1,
+    string Line2,
+    string City,
+    string State,
+    string Pincode,
+    bool IsDefault);
 
 public record LandedCostLine(string Label, decimal Air, decimal Sea);
 

@@ -11,6 +11,23 @@ public class AppUser
     public List<string> Roles { get; set; } = [];
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<UserAddress> Addresses { get; set; } = [];
+}
+
+/// <summary>A delivery address saved by a member. Orders keep their own copy.</summary>
+public class UserAddress
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Label { get; set; } = "";
+    public string FullName { get; set; } = "";
+    public string Phone { get; set; } = "";
+    public string Line1 { get; set; } = "";
+    public string Line2 { get; set; } = "";
+    public string City { get; set; } = "";
+    public string State { get; set; } = "";
+    public string Pincode { get; set; } = "";
+    public bool IsDefault { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
 public class RoleDef
@@ -141,6 +158,7 @@ public class Order
     public decimal Amount { get; set; }
     public string Currency { get; set; } = "INR";
     public string Gateway { get; set; } = "";
+    public UserAddress? ShippingAddress { get; set; }
     public string Status { get; set; } = OrderStatus.Pending;
     public string? GatewayOrderId { get; set; }
     public string? GatewayPaymentId { get; set; }

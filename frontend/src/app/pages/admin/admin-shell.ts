@@ -9,6 +9,7 @@ import { Perm } from '../../core/models';
   template: `
     <div class="admin">
       <nav class="side">
+        <div class="side-title">Admin</div>
         <a routerLink="/admin/dashboard" routerLinkActive="active">Dashboard</a>
         @if (auth.has(perm.articlesWrite)) {
           <a routerLink="/admin/articles" routerLinkActive="active">Articles</a>
@@ -31,6 +32,7 @@ import { Perm } from '../../core/models';
         @if (auth.has(perm.paymentsManage)) {
           <a routerLink="/admin/payments" routerLinkActive="active">Payments</a>
         }
+        <a routerLink="/" class="back">← Back to store</a>
       </nav>
       <section>
         <router-outlet />

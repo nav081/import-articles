@@ -8,7 +8,7 @@ import { AuthService } from '../core/auth';
 import { formatCount, formatInr } from '../core/format';
 import { loadRazorpay } from '../core/razorpay';
 import { SiteService } from '../core/site';
-import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order } from '../core/models';
+import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order, UserAddress } from '../core/models';
 
 /** One page for every item. Items with price tiers show the buy box; plain articles show only the content. */
 @Component({
@@ -16,7 +16,9 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order } from 
   imports: [FormsModule, RouterLink, DatePipe],
   template: `
     @if (article(); as a) {
-      <p><a routerLink="/">← Back to all products</a></p>
+      <nav class="crumbs">
+        <a routerLink="/">All products</a> <span class="muted">›</span> <span>{{ a.categoryName }}</span>
+      </nav>
 
       <div class="product-detail" [class.plain]="!buyable()">
         <div class="gallery">
@@ -38,7 +40,7 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order } from 
           }
         </div>
 
-        <div>
+        <div class="info">
           <span class="badge">{{ a.categoryName }}</span>
           <h1>{{ a.title }}</h1>
           @if (buyable()) {
@@ -49,6 +51,7 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order } from 
           <p>{{ a.summary }}</p>
 
           @if (buyable()) {
+            <h3>Bulk pricing</h3>
             <table class="tiers">
               <tbody>
                 @for (t of a.priceTiers; track t.minQuantity) {
@@ -59,21 +62,39 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order } from 
                 }
               </tbody>
             </table>
+            <p class="muted small">Shipped from our China warehouse with inspection included.</p>
+          }
+        </div>
+
+        @if (buyable()) {
+          <aside class="buy-box">
+            @if (quote(); as q) {
+              <p class="buy-price"><strong>{{ formatInr(q.landedPerUnitSea) }}</strong> <span class="muted">/pc landed by sea</span></p>
+              <p class="small"><strong>{{ formatInr(q.landedPerUnitAir) }}</strong> /pc landed by air</p>
+              <p class="muted small">Duty paid estimate. IFC confirms the final price.</p>
+            }
 
             <label class="qty">
               Quantity
               <input type="number" min="1" [ngModel]="quantity()" (ngModelChange)="setQuantity($event)" />
             </label>
 
-            @if (quote(); as q) {
-              <div class="landed">
-                <p><span class="muted">Landed by sea (duty paid)</span>
-                  <strong>{{ formatInr(q.landedPerUnitSea) }}</strong>/pc <span class="muted">{{ site.cny(q.landedPerUnitSea) }}</span></p>
-                <p><span class="muted">Landed by air (duty paid)</span>
-                  <strong>{{ formatInr(q.landedPerUnitAir) }}</strong>/pc <span class="muted">{{ site.cny(q.landedPerUnitAir) }}</span></p>
-                <p class="muted small">Estimate only. IFC confirms the final price.</p>
-              </div>
-            }
+            <div class="ship-to">
+              <strong>Deliver to</strong>
+              @if (!auth.isLoggedIn()) {
+                <p class="muted small"><a routerLink="/login">Sign in</a> to choose a delivery address.</p>
+              } @else if (addresses().length) {
+                <select name="address" [ngModel]="addressId()" (ngModelChange)="addressId.set($event)" aria-label="Delivery address">
+                  @for (addr of addresses(); track addr.id) {
+                    <option [value]="addr.id">{{ addr.fullName }}, {{ addr.city }} {{ addr.pincode }}</option>
+                  }
+                </select>
+                <a routerLink="/account/addresses" class="small">Manage addresses</a>
+              } @else {
+                <p class="muted small">You have no delivery address yet.</p>
+                <a routerLink="/account/addresses" class="btn btn-ghost btn-sm">Add delivery address</a>
+              }
+            </div>
 
             @if (error()) {
               <div class="alert alert-error">{{ error() }}</div>
@@ -91,23 +112,37 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order } from 
                 }
               </div>
             } @else {
-              <button class="btn" style="width: 100%" (click)="choose()">Buy now</button>
+              <button class="btn" style="width: 100%" [disabled]="auth.isLoggedIn() && !addressId()" (click)="choose()">Buy now</button>
             }
-          }
-        </div>
+          </aside>
+        }
       </div>
 
       @if (buyable() && quote(); as q) {
-        <section class="card">
-          <h2>Landed cost breakdown ({{ q.quantity }} pcs)</h2>
-          <table class="breakdown">
-            <thead><tr><th>Item</th><th>By air</th><th>By sea</th></tr></thead>
-            <tbody>
-              @for (line of q.lines; track line.label) {
-                <tr><td>{{ line.label }}</td><td>{{ formatInr(line.air) }}</td><td>{{ formatInr(line.sea) }}</td></tr>
-              }
-            </tbody>
-          </table>
+        <section class="card breakdown-card">
+          <div class="breakdown-head">
+            <div>
+              <h2>Landed cost breakdown</h2>
+              <p class="muted small">Estimate for {{ q.quantity }} pcs, duty paid to India</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="breakdown">
+              <thead>
+                <tr><th>Item</th><th class="num-col">By air</th><th class="num-col">By sea</th></tr>
+              </thead>
+              <tbody>
+                @for (line of q.lines; track line.label) {
+                  <tr [class.total-row]="isTotal(line.label)">
+                    <td>{{ line.label }}</td>
+                    <td class="num-col num">{{ formatInr(line.air) }}</td>
+                    <td class="num-col num">{{ formatInr(line.sea) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="muted small breakdown-note">Rounded up to whole rupees. IFC confirms the final price before dispatch.</p>
         </section>
       }
 
@@ -144,27 +179,52 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order } from 
     }
   `,
   styles: [`
-    .product-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; }
-    .product-detail.plain { grid-template-columns: 1fr; max-width: 760px; margin: 0 auto; }
-    .gallery-main { aspect-ratio: 1; display: grid; place-items: center; background: #f6f6f6; }
+    .crumbs { font-size: .85rem; margin: .5rem 0; }
+    .product-detail { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr) 260px; gap: 1.5rem; align-items: start; }
+    .product-detail.plain { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
+    .info h1 { font-size: 1.5rem; font-weight: 400; margin: .4rem 0; }
+    .gallery-main { aspect-ratio: 1; display: grid; place-items: center; background: #f6f6f6; border-radius: 8px; }
     .gallery-main img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .gallery-thumbs { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
-    .thumb { width: 64px; height: 64px; padding: 0; border: 1px solid #ddd; background: #fff; cursor: pointer; }
-    .thumb.active { border-color: #222; }
+    .thumb { width: 56px; height: 56px; padding: 0; border: 1px solid #ddd; border-radius: 4px; background: #fff; cursor: pointer; }
+    .thumb.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
     .thumb img { width: 100%; height: 100%; object-fit: cover; }
-    .tiers tr.active td { font-weight: 600; }
-    .qty input { width: 120px; margin-left: .5rem; }
-    @media (max-width: 800px) { .product-detail { grid-template-columns: 1fr; } }
+    .tiers tr.active td { font-weight: 700; color: var(--danger); }
+    .buy-box { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; position: sticky; top: 110px; display: grid; gap: .75rem; }
+    .buy-price { font-size: 1.4rem; margin: 0; }
+    .qty input { width: 100px; margin-left: .5rem; }
+    .ship-to { display: grid; gap: .35rem; font-size: .9rem; }
+    .ship-to select { width: 100%; }
+    .plain .info { max-width: 760px; }
+    .breakdown-card { padding: 1.25rem 1.25rem 1rem; }
+    .breakdown-card h2 { margin: 0; font-size: 1.15rem; }
+    .breakdown-head { margin-bottom: .9rem; }
+    .breakdown-head p { margin: .2rem 0 0; }
+    .breakdown { font-size: .92rem; }
+    .breakdown th { font-size: .75rem; padding: .7rem .9rem; background: #f8fafc; }
+    .breakdown td { padding: .6rem .9rem; border-bottom: 1px solid #f1f5f9; }
+    .breakdown tbody tr:last-child td { border-bottom: 0; }
+    .breakdown .num-col { text-align: right; width: 22%; }
+    .breakdown .total-row td { font-weight: 700; background: #f0fdfa; color: var(--accent); border-top: 1px solid #99f6e4; }
+    .breakdown-note { margin: .75rem 0 0; }
+    @media (max-width: 1000px) {
+      .product-detail, .product-detail.plain { grid-template-columns: 1fr; }
+      .buy-box { position: static; }
+    }
   `],
 })
 export class ArticleDetail implements OnInit {
   private readonly api = inject(Api);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   protected readonly site = inject(SiteService);
   protected readonly formatInr = formatInr;
   protected readonly formatCount = formatCount;
+
+  protected isTotal(label: string): boolean {
+    return label.startsWith('Total');
+  }
 
   readonly article = signal<Article | null>(null);
   readonly notFound = signal(false);
@@ -176,11 +236,20 @@ export class ArticleDetail implements OnInit {
   readonly gateways = signal<string[]>([]);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly addresses = signal<UserAddress[]>([]);
+  readonly addressId = signal('');
 
   private readonly quantityChanged = new Subject<number>();
 
   ngOnInit(): void {
     this.site.load();
+
+    if (this.auth.isLoggedIn()) {
+      this.api.get<UserAddress[]>('me/addresses').subscribe((list) => {
+        this.addresses.set(list);
+        this.addressId.set((list.find((a) => a.isDefault) ?? list[0])?.id ?? '');
+      });
+    }
 
     this.quantityChanged
       .pipe(switchMap((q) => this.api.get<LandedCostQuote>(`articles/${this.article()?.slug}/landed-cost`, { quantity: q })))
@@ -219,6 +288,10 @@ export class ArticleDetail implements OnInit {
       this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
       return;
     }
+    if (!this.addressId()) {
+      this.error.set('Add a delivery address before paying.');
+      return;
+    }
     this.error.set('');
     this.selected.set(true);
     this.api.get<string[]>('payments/gateways', { currency: 'INR' }).subscribe((g) => this.gateways.set(g));
@@ -231,19 +304,21 @@ export class ArticleDetail implements OnInit {
   buy(article: Article, gateway: string): void {
     this.error.set('');
     this.busy.set(true);
-    this.api.post<CheckoutResponse>('orders', { articleId: article.id, quantity: this.quantity(), gateway }).subscribe({
-      next: ({ order, checkout }) => {
-        if (checkout.type === 'redirect' && checkout.redirectUrl) {
-          window.location.href = checkout.redirectUrl;
-          return;
-        }
-        this.openRazorpay(article, order, checkout.gatewayOrderId!, checkout.keyId!);
-      },
-      error: (err) => {
-        this.error.set(errorMessage(err));
-        this.busy.set(false);
-      },
-    });
+    this.api
+      .post<CheckoutResponse>('orders', { articleId: article.id, quantity: this.quantity(), gateway, addressId: this.addressId() })
+      .subscribe({
+        next: ({ order, checkout }) => {
+          if (checkout.type === 'redirect' && checkout.redirectUrl) {
+            window.location.href = checkout.redirectUrl;
+            return;
+          }
+          this.openRazorpay(article, order, checkout.gatewayOrderId!, checkout.keyId!);
+        },
+        error: (err) => {
+          this.error.set(errorMessage(err));
+          this.busy.set(false);
+        },
+      });
   }
 
   private async openRazorpay(article: Article, order: Order, gatewayOrderId: string, keyId: string): Promise<void> {
@@ -269,7 +344,7 @@ export class ArticleDetail implements OnInit {
 
   private confirmRazorpay(orderId: string, paymentId: string, signature: string): void {
     this.api.post<Order>(`orders/${orderId}/confirm`, { paymentId, signature }).subscribe({
-      next: () => this.router.navigate(['/account']),
+      next: () => this.router.navigate(['/account/orders']),
       error: (err) => {
         this.error.set(errorMessage(err, 'We could not verify your payment.'));
         this.busy.set(false);

@@ -10,7 +10,8 @@ A simple, clean site for sourcing and import guides, built with:
 
 - Public article library with categories, search and paging
 - Admin panel for items (draft, submit for review, publish/unpublish), categories, landed-cost rates, orders, members and roles. A single item type covers both plain articles and buyable products. An item with price tiers is buyable, otherwise it is a plain article.
-- Member accounts, with purchase history
+- Member accounts, with purchase history under `/account/orders`
+- Saved delivery addresses under `/account/addresses` (up to 10, one default). Checkout requires a saved address, which is copied onto the order.
 - Role management (Admin, Editor, Author, Member) with editable permissions
 
 ## Prerequisites
