@@ -2,6 +2,7 @@ using ImportArticles.Api.Contracts;
 using ImportArticles.Api.Data;
 using ImportArticles.Api.Domain;
 using ImportArticles.Api.Security;
+using ImportArticles.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Driver;
 
@@ -9,8 +10,10 @@ namespace ImportArticles.Api.Controllers;
 
 [ApiController]
 [Route("api/admin")]
-public class AdminController(AppDb db, AccessService access) : ControllerBase
+public class AdminController(AppDb db, AccessService access, AuditService audit) : ControllerBase
 {
+    private string ActorId => User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value ?? "";
+
     // ---------- Dashboard ----------
 
     [HttpGet("dashboard")]
@@ -24,6 +27,17 @@ public class AdminController(AppDb db, AccessService access) : ControllerBase
         var paid = await db.Orders.Find(o => o.Status == OrderStatus.Paid).Project(o => o.Amount).ToListAsync(ct);
 
         return Ok(new DashboardDto(published, inReview, drafts, members, paid.Count, paid.Sum()));
+    }
+
+    // ---------- Audit log ----------
+
+    [HttpGet("audit-log")]
+    [RequiresPermission(Permissions.AuditView)]
+    public async Task<ActionResult<IReadOnlyList<AuditEntryDto>>> AuditLog([FromQuery] int limit = 200, CancellationToken ct = default)
+    {
+        var entries = await db.AuditLog.Find(_ => true).SortByDescending(e => e.At)
+            .Limit(Math.Clamp(limit, 1, 500)).ToListAsync(ct);
+        return Ok(entries.Select(e => new AuditEntryDto(e.Id, e.At, e.ActorEmail, e.Action, e.Target, e.Details)).ToList());
     }
 
     // ---------- Users ----------
@@ -62,6 +76,8 @@ public class AdminController(AppDb db, AccessService access) : ControllerBase
 
         await db.Users.ReplaceOneAsync(u => u.Id == id, user, cancellationToken: ct);
         access.Invalidate(id);
+        await audit.RecordAsync(selfId ?? "", "user.update", user.Email,
+            $"roles=[{string.Join(", ", user.Roles)}] active={user.IsActive}", ct);
         return Ok(new UserDto(user.Id, user.Email, user.DisplayName, user.IsActive, user.Roles, []));
     }
 
@@ -96,6 +112,8 @@ public class AdminController(AppDb db, AccessService access) : ControllerBase
             Permissions = ValidPermissions(request.Permissions),
         };
         await db.Roles.InsertOneAsync(role, cancellationToken: ct);
+        await audit.RecordAsync(ActorId, "role.create", role.Name,
+            string.Join(", ", role.Permissions), ct);
         return Ok(new RoleDto(role.Name, role.Description, role.Permissions));
     }
 
@@ -114,6 +132,8 @@ public class AdminController(AppDb db, AccessService access) : ControllerBase
 
         await db.Roles.ReplaceOneAsync(r => r.Name == name, role, cancellationToken: ct);
         await access.InvalidateUsersWithRoleAsync(name, ct);
+        await audit.RecordAsync(ActorId, "role.update", name,
+            string.Join(", ", role.Permissions), ct);
         return Ok(new RoleDto(role.Name, role.Description, role.Permissions));
     }
 
@@ -127,6 +147,7 @@ public class AdminController(AppDb db, AccessService access) : ControllerBase
             return Conflict(new { error = "Remove this role from all users before deleting it." });
 
         await db.Roles.DeleteOneAsync(r => r.Name == name, ct);
+        await audit.RecordAsync(ActorId, "role.delete", name, "", ct);
         return NoContent();
     }
 

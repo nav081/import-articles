@@ -2,6 +2,7 @@ using ImportArticles.Api.Contracts;
 using ImportArticles.Api.Domain;
 using ImportArticles.Api.Payments;
 using ImportArticles.Api.Security;
+using ImportArticles.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ImportArticles.Api.Controllers;
@@ -9,8 +10,10 @@ namespace ImportArticles.Api.Controllers;
 [ApiController]
 [Route("api/admin/payments")]
 [RequiresPermission(Permissions.PaymentsManage)]
-public class PaymentSettingsController(PaymentSettingsService payments) : ControllerBase
+public class PaymentSettingsController(PaymentSettingsService payments, AuditService audit) : ControllerBase
 {
+    private string ActorId => User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value ?? "";
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<PaymentGatewayDto>>> List(CancellationToken ct)
     {
@@ -44,6 +47,8 @@ public class PaymentSettingsController(PaymentSettingsService payments) : Contro
             return BadRequest(new { error = $"Add the {impl.DisplayName} keys before enabling it." });
 
         var saved = await payments.UpdateAsync(impl.Name, updated, ct);
+        await audit.RecordAsync(ActorId, "payment.update", impl.Name,
+            $"enabled={updated.Enabled} env={updated.Environment} keysChanged={!string.IsNullOrWhiteSpace(request.SecretKey)}", ct);
         return Ok(ToDto(impl, saved));
     }
 

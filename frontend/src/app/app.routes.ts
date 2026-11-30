@@ -4,13 +4,14 @@ import { Perm } from './core/models';
 
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./pages/home').then((m) => m.Home) },
-  { path: 'articles', loadComponent: () => import('./pages/articles').then((m) => m.Articles) },
   { path: 'articles/:slug', loadComponent: () => import('./pages/article-detail').then((m) => m.ArticleDetail) },
   { path: 'products/:slug', redirectTo: 'articles/:slug' },
   { path: 'sitemap', loadComponent: () => import('./pages/sitemap-page').then((m) => m.SitemapPage) },
   { path: 'checkout/return', loadComponent: () => import('./pages/checkout-result').then((m) => m.CheckoutResult) },
   { path: 'checkout/cancel', data: { cancelled: true }, loadComponent: () => import('./pages/checkout-result').then((m) => m.CheckoutResult) },
   { path: 'login', loadComponent: () => import('./pages/login').then((m) => m.Login) },
+  { path: 'forgot-password', loadComponent: () => import('./pages/forgot-password').then((m) => m.ForgotPassword) },
+  { path: 'reset-password', loadComponent: () => import('./pages/reset-password').then((m) => m.ResetPassword) },
   { path: 'account', canActivate: [authGuard], loadComponent: () => import('./pages/account').then((m) => m.Account) },
   { path: 'account/orders', canActivate: [authGuard], loadComponent: () => import('./pages/account-orders').then((m) => m.AccountOrders) },
   { path: 'account/addresses', canActivate: [authGuard], loadComponent: () => import('./pages/account-addresses').then((m) => m.AccountAddresses) },
@@ -33,7 +34,11 @@ export const routes: Routes = [
       { path: 'users', canActivate: [permissionGuard(Perm.usersManage)], loadComponent: () => import('./pages/admin/admin-users').then((m) => m.AdminUsers) },
       { path: 'roles', canActivate: [permissionGuard(Perm.rolesManage)], loadComponent: () => import('./pages/admin/admin-roles').then((m) => m.AdminRoles) },
       { path: 'payments', canActivate: [permissionGuard(Perm.paymentsManage)], loadComponent: () => import('./pages/admin/admin-payments').then((m) => m.AdminPayments) },
+      { path: 'email', canActivate: [permissionGuard(Perm.emailManage)], loadComponent: () => import('./pages/admin/admin-email').then((m) => m.AdminEmail) },
+      { path: 'audit', canActivate: [permissionGuard(Perm.auditView)], loadComponent: () => import('./pages/admin/admin-audit').then((m) => m.AdminAudit) },
     ],
   },
-  { path: '**', redirectTo: '' },
+  { path: 'error', loadComponent: () => import('./pages/error-page').then((m) => m.ErrorPage) },
+  { path: 'status', loadComponent: () => import('./pages/status-page').then((m) => m.StatusPage) },
+  { path: '**', loadComponent: () => import('./pages/not-found').then((m) => m.NotFound) },
 ];

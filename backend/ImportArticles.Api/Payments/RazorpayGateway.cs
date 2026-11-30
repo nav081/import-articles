@@ -51,4 +51,24 @@ public class RazorpayGateway(HttpClient http) : IPaymentGateway
 
         return Task.FromResult(new PaymentConfirmation(true, request.PaymentId));
     }
+
+    public async Task<string> RefundAsync(PaymentSettings settings, Order order, decimal amount, CancellationToken ct)
+    {
+        if (order.GatewayPaymentId is null) throw new PaymentException("This order has no Razorpay payment to refund.");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"https://api.razorpay.com/v1/payments/{order.GatewayPaymentId}/refund")
+        {
+            Content = JsonContent.Create(new { amount = MinorUnits.From(amount), notes = new { orderId = order.Id } }),
+        };
+        var basic = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{settings.PublicKey}:{settings.SecretKey}"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
+
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            throw new PaymentException($"Razorpay refund failed: {body}");
+
+        return JsonNode.Parse(body)?["id"]?.GetValue<string>()
+            ?? throw new PaymentException("Razorpay refund response did not include an id.");
+    }
 }

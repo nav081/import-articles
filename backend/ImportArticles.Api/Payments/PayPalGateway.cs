@@ -101,6 +101,35 @@ public class PayPalGateway(HttpClient http) : IPaymentGateway
         return new PaymentConfirmation(true, paymentId);
     }
 
+    public async Task<string> RefundAsync(PaymentSettings settings, Order order, decimal amount, CancellationToken ct)
+    {
+        if (order.GatewayPaymentId is null) throw new PaymentException("This order has no PayPal capture to refund.");
+
+        var baseUrl = BaseUrl(settings);
+        var token = await GetAccessTokenAsync(settings, baseUrl, ct);
+        using var refund = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/v2/payments/captures/{order.GatewayPaymentId}/refund")
+        {
+            Content = JsonContent.Create(new
+            {
+                amount = new
+                {
+                    value = amount.ToString("F2", CultureInfo.InvariantCulture),
+                    currency_code = order.Currency,
+                },
+            }),
+        };
+        refund.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        refund.Headers.Add("PayPal-Request-Id", $"refund-{order.Id}");
+
+        using var response = await http.SendAsync(refund, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            throw new PaymentException($"PayPal refund failed: {body}");
+
+        return JsonNode.Parse(body)?["id"]?.GetValue<string>()
+            ?? throw new PaymentException("PayPal refund response did not include an id.");
+    }
+
     private async Task<string> GetAccessTokenAsync(PaymentSettings settings, string baseUrl, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/v1/oauth2/token")

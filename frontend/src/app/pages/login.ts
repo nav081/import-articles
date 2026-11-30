@@ -1,12 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { errorMessage } from '../core/api';
 import { AuthService } from '../core/auth';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <div style="max-width: 400px; margin: 2rem auto">
       <h1>{{ mode() === 'login' ? 'Log in' : 'Create account' }}</h1>
@@ -29,6 +29,9 @@ import { AuthService } from '../core/auth';
         <div class="field">
           <label for="password">Password</label>
           <input id="password" name="password" type="password" [(ngModel)]="password" required minlength="8" />
+          @if (mode() === 'login') {
+            <a routerLink="/forgot-password" style="font-size: .9rem; align-self: flex-end">Forgot password?</a>
+          }
         </div>
         <button class="btn" type="submit" [disabled]="busy()" style="width: 100%">
           {{ mode() === 'login' ? 'Log in' : 'Create account' }}

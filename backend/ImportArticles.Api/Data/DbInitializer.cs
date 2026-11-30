@@ -57,6 +57,15 @@ public class DbInitializer(AppDb db, IPasswordHasher<AppUser> hasher, IOptions<S
             Builders<RoleDef>.Filter.Eq(r => r.Name, Permissions.AdminRoleName),
             Builders<RoleDef>.Update.AddToSet(r => r.Permissions, Permissions.LandedCostManage),
             cancellationToken: ct);
+        await db.Roles.UpdateOneAsync(
+            Builders<RoleDef>.Filter.Eq(r => r.Name, Permissions.AdminRoleName),
+            Builders<RoleDef>.Update.AddToSet(r => r.Permissions, Permissions.EmailManage),
+            cancellationToken: ct);
+        await db.Roles.UpdateOneAsync(
+            Builders<RoleDef>.Filter.Eq(r => r.Name, Permissions.AdminRoleName),
+            Builders<RoleDef>.Update.AddToSet(r => r.Permissions, Permissions.OrdersRefund)
+                .AddToSet(r => r.Permissions, Permissions.AuditView),
+            cancellationToken: ct);
 
         // plans.manage and products.manage are replaced by articles.write (authoring) and landed_cost.manage (rates).
         foreach (var legacy in LegacyProductPermissions)

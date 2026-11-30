@@ -33,7 +33,10 @@ builder.Services.AddSingleton<DbInitializer>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<AccessService>();
 builder.Services.AddSingleton<PaymentSettingsService>();
+builder.Services.AddSingleton<EmailSettingsService>();
+builder.Services.AddSingleton<AuditService>();
 builder.Services.AddSingleton<ImageStorage>();
+builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 builder.Services.AddSingleton<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
 builder.Services.AddMemoryCache();
 

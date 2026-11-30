@@ -24,6 +24,8 @@ public class AppDb
         LandedCostSettings = database.GetCollection<LandedCostSettings>("landed_cost_settings");
         Orders = database.GetCollection<Order>("orders");
         PaymentSettings = database.GetCollection<PaymentSettings>("payment_settings");
+        EmailSettings = database.GetCollection<EmailSettings>("email_settings");
+        AuditLog = database.GetCollection<AuditEntry>("audit_log");
     }
 
     public IMongoDatabase Database { get; }
@@ -34,4 +36,6 @@ public class AppDb
     public IMongoCollection<LandedCostSettings> LandedCostSettings { get; }
     public IMongoCollection<Order> Orders { get; }
     public IMongoCollection<PaymentSettings> PaymentSettings { get; }
+    public IMongoCollection<EmailSettings> EmailSettings { get; }
+    public IMongoCollection<AuditEntry> AuditLog { get; }
 }

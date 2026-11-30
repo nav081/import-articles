@@ -50,6 +50,14 @@ export class AuthService {
     this._user.set(null);
   }
 
+  forgotPassword(email: string): Observable<{ message: string }> {
+    return this.api.post<{ message: string }>('auth/password/forgot', { email });
+  }
+
+  resetPassword(email: string, otp: string, newPassword: string): Observable<{ message: string }> {
+    return this.api.post<{ message: string }>('auth/password/reset', { email, otp, newPassword });
+  }
+
   private store(res: AuthResponse): void {
     localStorage.setItem(TOKEN_KEY, res.token);
     this._user.set(res.user);

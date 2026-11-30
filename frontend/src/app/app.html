@@ -75,7 +75,6 @@
       @for (c of categories(); track c.id) {
         <a routerLink="/" [queryParams]="{ category: c.slug }">{{ c.name }}</a>
       }
-      <a routerLink="/articles">Articles</a>
     </div>
   </nav>
 </header>
@@ -107,7 +106,6 @@
     <div>
       <h4>Site</h4>
       <p><a routerLink="/">Products</a></p>
-      <p><a routerLink="/articles">Articles</a></p>
       <p><a routerLink="/sitemap">HTML sitemap</a></p>
       <p><a href="/sitemap.xml">XML sitemap</a></p>
     </div>

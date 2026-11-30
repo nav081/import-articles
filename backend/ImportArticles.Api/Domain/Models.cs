@@ -12,6 +12,12 @@ public class AppUser
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public List<UserAddress> Addresses { get; set; } = [];
+
+    /// <summary>HMAC of the latest reset OTP. The code itself is never stored.</summary>
+    public string? PasswordResetOtpHash { get; set; }
+    public DateTime? PasswordResetOtpExpiresAt { get; set; }
+    public DateTime? PasswordResetRequestedAt { get; set; }
+    public int PasswordResetAttempts { get; set; }
 }
 
 /// <summary>A delivery address saved by a member. Orders keep their own copy.</summary>
@@ -76,6 +82,7 @@ public class FaqItem
 /// Every catalogue entry. An entry with <see cref="PriceTiers"/> is also sold on its page (landed-cost quote and checkout);
 /// an entry without them is a plain article.
 /// </summary>
+[BsonIgnoreExtraElements]
 public class Article
 {
     [BsonId] public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -96,9 +103,11 @@ public class Article
     public string SupplierLocation { get; set; } = "";
     public string HsCode { get; set; } = "";
     /// <summary>Inputs for the landed-cost breakdown. Not shown directly to buyers.</summary>
-    public decimal FactoryPriceCny { get; set; }
     public decimal WeightKgPerUnit { get; set; }
     public decimal CbmPerUnit { get; set; }
+    /// <summary>Per-product freight rates. Null uses the global landed-cost rate.</summary>
+    public decimal? SeaRatePerCbmInr { get; set; }
+    public decimal? AirRatePerKgInr { get; set; }
     public int SoldCount { get; set; }
     public string Status { get; set; } = ArticleStatus.Draft;
     public string AuthorId { get; set; } = "";
@@ -140,10 +149,47 @@ public class PaymentSettings
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>Admin-managed outgoing mail settings used for password reset codes. A single document keyed by <see cref="Id"/>.</summary>
+public class EmailSettings
+{
+    [BsonId] public string Id { get; set; } = EmailSettingsId;
+    public const string EmailSettingsId = "default";
+    public string Host { get; set; } = "smtp.gmail.com";
+    public int Port { get; set; } = 587;
+    public bool EnableSsl { get; set; } = true;
+    public string UserName { get; set; } = "";
+    /// <summary>Decrypted in memory only. Never returned to the admin UI.</summary>
+    [BsonIgnore] public string Password { get; set; } = "";
+    /// <summary>The password as stored in MongoDB, encrypted with the Encryption:Key app setting.</summary>
+    public string EncryptedPassword { get; set; } = "";
+    public string FromAddress { get; set; } = "";
+    public string FromName { get; set; } = "Import Articles";
+    /// <summary>When on, codes are written to the API log if SMTP is not set up yet. Turn off in production.</summary>
+    public bool ConsoleFallback { get; set; } = true;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public static class OrderStatus
 {
     public const string Pending = "Pending";
     public const string Paid = "Paid";
+    public const string Processing = "Processing";
+    public const string Shipped = "Shipped";
+    public const string Delivered = "Delivered";
+    public const string Cancelled = "Cancelled";
+    public const string Refunded = "Refunded";
+
+    private static readonly IReadOnlyDictionary<string, string[]> Transitions = new Dictionary<string, string[]>
+    {
+        [Pending] = [Cancelled],
+        [Paid] = [Processing, Cancelled],
+        [Processing] = [Shipped, Cancelled],
+        [Shipped] = [Delivered],
+    };
+
+    /// <summary>Admins move orders forward by hand. Paid is set only by the payment gateway and Refunded only by the refund endpoint.</summary>
+    public static bool CanMove(string from, string to) =>
+        Transitions.TryGetValue(from, out var next) && next.Contains(to);
 }
 
 public class Order
@@ -155,13 +201,57 @@ public class Order
     public string ArticleTitle { get; set; } = "";
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+    /// <summary>Amount paid, GST included.</summary>
     public decimal Amount { get; set; }
+    /// <summary>GST rate applied at checkout, from the landed-cost settings.</summary>
+    public decimal TaxPercent { get; set; }
+    /// <summary>GST portion of <see cref="Amount"/>. Not refunded.</summary>
+    public decimal TaxAmount { get; set; }
+    /// <summary>Amount returned to the customer on refund (Amount minus TaxAmount).</summary>
+    public decimal? RefundAmount { get; set; }
     public string Currency { get; set; } = "INR";
     public string Gateway { get; set; } = "";
     public UserAddress? ShippingAddress { get; set; }
     public string Status { get; set; } = OrderStatus.Pending;
     public string? GatewayOrderId { get; set; }
     public string? GatewayPaymentId { get; set; }
+    public string? GatewayRefundId { get; set; }
+    public string? Carrier { get; set; }
+    public string? TrackingNumber { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? PaidAt { get; set; }
+    public DateTime? ShippedAt { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public DateTime? RefundedAt { get; set; }
+    /// <summary>Set by the member. Only an admin with orders.refund can issue the refund.</summary>
+    public RefundRequest? RefundRequest { get; set; }
+}
+
+public static class RefundRequestStatus
+{
+    public const string Requested = "Requested";
+    public const string Rejected = "Rejected";
+    public const string Refunded = "Refunded";
+}
+
+public class RefundRequest
+{
+    public string Status { get; set; } = RefundRequestStatus.Requested;
+    public string Reason { get; set; } = "";
+    public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewedById { get; set; }
+    public string? ReviewNote { get; set; }
+}
+
+/// <summary>A record of an admin change: who did what, and when.</summary>
+public class AuditEntry
+{
+    [BsonId] public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    public string ActorId { get; set; } = "";
+    public string ActorEmail { get; set; } = "";
+    public string Action { get; set; } = "";
+    public string Target { get; set; } = "";
+    public string Details { get; set; } = "";
 }

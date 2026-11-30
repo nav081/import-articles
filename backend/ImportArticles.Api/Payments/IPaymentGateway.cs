@@ -15,6 +15,8 @@ public interface IPaymentGateway
     bool HasCredentials(PaymentSettings settings);
     Task<CheckoutResult> CreateCheckoutAsync(PaymentSettings settings, Order order, string successUrl, string cancelUrl, CancellationToken ct);
     Task<PaymentConfirmation> ConfirmAsync(PaymentSettings settings, Order order, ConfirmPaymentRequest request, CancellationToken ct);
+    /// <summary>Refunds <paramref name="amount"/> of the captured payment and returns the gateway's refund id.</summary>
+    Task<string> RefundAsync(PaymentSettings settings, Order order, decimal amount, CancellationToken ct);
 }
 
 public sealed record CheckoutResult(string Type, string? RedirectUrl, string? GatewayOrderId, string? KeyId);

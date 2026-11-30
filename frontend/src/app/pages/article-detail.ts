@@ -22,11 +22,16 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order, UserAd
 
       <div class="product-detail" [class.plain]="!buyable()">
         <div class="gallery">
-          <div class="gallery-main">
+          <div class="gallery-main" (pointerdown)="onSwipeStart($event)" (pointerup)="onSwipeEnd($event)" (pointercancel)="swipeStartX = null">
             @if (activeImage(); as img) {
-              <img [src]="img.url" [alt]="a.title" />
+              <img [src]="img.url" [alt]="a.title" draggable="false" />
             } @else {
               <span class="muted">No image</span>
+            }
+            @if (a.images.length > 1) {
+              <button type="button" class="gallery-nav prev" aria-label="Previous image" (click)="step(-1)">‹</button>
+              <button type="button" class="gallery-nav next" aria-label="Next image" (click)="step(1)">›</button>
+              <span class="gallery-count">{{ imageIndex() + 1 }} / {{ a.images.length }}</span>
             }
           </div>
           @if (a.images.length > 1) {
@@ -67,7 +72,7 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order, UserAd
         </div>
 
         @if (buyable()) {
-          <aside class="buy-box">
+          <aside class="buy-box" id="buy-box">
             @if (quote(); as q) {
               <p class="buy-price"><strong>{{ formatInr(q.landedPerUnitSea) }}</strong> <span class="muted">/pc landed by sea</span></p>
               <p class="small"><strong>{{ formatInr(q.landedPerUnitAir) }}</strong> /pc landed by air</p>
@@ -183,8 +188,15 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order, UserAd
     .product-detail { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr) 260px; gap: 1.5rem; align-items: start; }
     .product-detail.plain { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
     .info h1 { font-size: 1.5rem; font-weight: 400; margin: .4rem 0; }
-    .gallery-main { aspect-ratio: 1; display: grid; place-items: center; background: #f6f6f6; border-radius: 8px; }
+    .gallery-main { position: relative; aspect-ratio: 1; display: grid; place-items: center; background: #f6f6f6; border-radius: 8px; touch-action: pan-y; user-select: none; overflow: hidden; }
     .gallery-main img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .gallery-nav {
+      position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%;
+      border: 1px solid #ddd; background: rgba(255, 255, 255, .92); font-size: 1.4rem; line-height: 1; cursor: pointer;
+    }
+    .gallery-nav.prev { left: .5rem; }
+    .gallery-nav.next { right: .5rem; }
+    .gallery-count { position: absolute; bottom: .5rem; right: .6rem; font-size: .75rem; background: rgba(255, 255, 255, .9); padding: .1rem .45rem; border-radius: 4px; }
     .gallery-thumbs { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
     .thumb { width: 56px; height: 56px; padding: 0; border: 1px solid #ddd; border-radius: 4px; background: #fff; cursor: pointer; }
     .thumb.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -205,11 +217,16 @@ import { Article, ArticleImage, CheckoutResponse, LandedCostQuote, Order, UserAd
     .breakdown td { padding: .6rem .9rem; border-bottom: 1px solid #f1f5f9; }
     .breakdown tbody tr:last-child td { border-bottom: 0; }
     .breakdown .num-col { text-align: right; width: 22%; }
-    .breakdown .total-row td { font-weight: 700; background: #f0fdfa; color: var(--accent); border-top: 1px solid #99f6e4; }
+    .breakdown .total-row td { font-weight: 700; background: #eef2ff; color: var(--accent); border-top: 1px solid #c7d2fe; }
     .breakdown-note { margin: .75rem 0 0; }
     @media (max-width: 1000px) {
       .product-detail, .product-detail.plain { grid-template-columns: 1fr; }
       .buy-box { position: static; }
+    }
+    @media (max-width: 640px) {
+      .gallery-main { aspect-ratio: 4 / 3; }
+      .breakdown th, .breakdown td { padding: .5rem .6rem; }
+      .breakdown .num-col { width: auto; }
     }
   `],
 })
@@ -230,6 +247,11 @@ export class ArticleDetail implements OnInit {
   readonly notFound = signal(false);
   readonly buyable = computed(() => (this.article()?.priceTiers.length ?? 0) > 0);
   readonly activeImage = signal<ArticleImage | null>(null);
+  readonly imageIndex = computed(() => {
+    const images = this.article()?.images ?? [];
+    return Math.max(0, images.findIndex((i) => i.id === this.activeImage()?.id));
+  });
+  swipeStartX: number | null = null;
   readonly quantity = signal(1);
   readonly quote = signal<LandedCostQuote | null>(null);
   readonly selected = signal(false);
@@ -267,14 +289,34 @@ export class ArticleDetail implements OnInit {
             this.quantity.set(a.priceTiers[0].minQuantity);
             this.quantityChanged.next(this.quantity());
           }
+          if (this.route.snapshot.fragment === 'buy') {
+            setTimeout(() => document.getElementById('buy-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+          }
         },
         error: () => this.notFound.set(true),
       });
   }
 
+  step(delta: number): void {
+    const images = this.article()?.images ?? [];
+    if (!images.length) return;
+    this.activeImage.set(images[(this.imageIndex() + delta + images.length) % images.length]);
+  }
+
+  onSwipeStart(event: PointerEvent): void {
+    this.swipeStartX = event.clientX;
+  }
+
+  onSwipeEnd(event: PointerEvent): void {
+    if (this.swipeStartX === null) return;
+    const dx = event.clientX - this.swipeStartX;
+    this.swipeStartX = null;
+    if (Math.abs(dx) >= 40) this.step(dx < 0 ? 1 : -1);
+  }
+
   total(): number {
     const q = this.quote();
-    return q ? Math.ceil(q.unitPriceInr * this.quantity()) : 0;
+    return q ? q.orderTotalInr : 0;
   }
 
   setQuantity(value: number): void {

@@ -12,14 +12,28 @@ public static class LandedCost
             .Select(t => t.UnitPriceInr)
             .FirstOrDefault();
 
+    /// <summary>
+    /// The tier price is the landed price per piece (duty paid, by sea), so the breakdown is worked backwards from
+    /// tier × quantity. The supplier invoice is what remains after freight, insurance, duty, SWS, GST and the fixed order cost.
+    /// If the tier cannot cover the fixed and freight costs, the order total is the full landed cost instead, so the
+    /// charge always equals the breakdown total (<see cref="LandedCostQuote.OrderTotalInr"/>).
+    /// </summary>
     public static LandedCostQuote Quote(Article product, LandedCostSettings rates, int quantity)
     {
-        var air = Costs(product, rates, quantity, byAir: true);
-        var sea = Costs(product, rates, quantity, byAir: false);
+        var unitPrice = UnitPriceFor(product.PriceTiers, quantity);
+        var target = unitPrice * quantity;
+        var seaRate = product.SeaRatePerCbmInr ?? rates.SeaRatePerCbmInr;
+        var airRate = product.AirRatePerKgInr ?? rates.AirRatePerKgInr;
+        var seaFreight = quantity * product.CbmPerUnit * seaRate;
+        var airFreight = quantity * product.WeightKgPerUnit * airRate;
+        var invoice = SupplierInvoiceFor(target, seaFreight, rates);
+
+        var air = Costs(invoice, airFreight, rates);
+        var sea = Costs(invoice, seaFreight, rates);
 
         var lines = new List<LandedCostLine>
         {
-            Line("CNY invoice amount", air.Invoice, sea.Invoice),
+            Line("Supplier invoice amount", air.Invoice, sea.Invoice),
             Line("Freight, clearance & delivery", air.Freight, sea.Freight),
             Line("Insurance", air.Insurance, sea.Insurance),
             Line("CIF value", air.Cif, sea.Cif),
@@ -37,18 +51,24 @@ public static class LandedCost
 
         return new LandedCostQuote(
             quantity,
-            UnitPriceFor(product.PriceTiers, quantity),
+            unitPrice,
             PerUnit(air.TotalPayable, quantity),
             PerUnit(sea.TotalPayable, quantity),
-            lines);
+            lines,
+            RoundUp(sea.TotalPayable));
     }
 
-    private static CostBreakdown Costs(Article product, LandedCostSettings rates, int quantity, bool byAir)
+    /// <summary>Inverts the cost chain in <see cref="Costs"/> so that the sea total equals the target.</summary>
+    private static decimal SupplierInvoiceFor(decimal target, decimal seaFreight, LandedCostSettings rates)
     {
-        var invoice = quantity * product.FactoryPriceCny * rates.InrPerCny;
-        var freight = byAir
-            ? quantity * product.WeightKgPerUnit * rates.AirRatePerKgInr
-            : quantity * product.CbmPerUnit * rates.SeaRatePerCbmInr;
+        var billing = (target - rates.FixedOrderCostInr) / (1 + rates.IgstPercent / 100m);
+        var cif = billing / (1 + rates.BasicDutyPercent / 100m * (1 + rates.SwsPercentOfBasicDuty / 100m));
+        var invoice = (cif - seaFreight) / (1 + rates.InsurancePercent / 100m);
+        return Math.Max(0, invoice);
+    }
+
+    private static CostBreakdown Costs(decimal invoice, decimal freight, LandedCostSettings rates)
+    {
         var insurance = invoice * rates.InsurancePercent / 100m;
         var cif = invoice + freight + insurance;
         var basicDuty = cif * rates.BasicDutyPercent / 100m;
@@ -67,7 +87,8 @@ public static class LandedCost
 
     private static decimal PerUnit(decimal total, int quantity) => RoundUp(total / quantity);
 
-    private static decimal RoundUp(decimal amount) => Math.Ceiling(amount);
+    /// <summary>Rounds away decimal noise from the inversion so an exact total is not pushed up a rupee.</summary>
+    private static decimal RoundUp(decimal amount) => Math.Ceiling(Math.Round(amount, 6));
 
     private sealed record CostBreakdown(
         decimal Invoice,

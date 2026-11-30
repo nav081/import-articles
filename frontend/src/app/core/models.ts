@@ -50,9 +50,10 @@ export interface Article {
   supplierLocation: string;
   hsCode: string;
   soldCount: number;
-  factoryPriceCny: number;
   weightKgPerUnit: number;
   cbmPerUnit: number;
+  seaRatePerCbmInr: number | null;
+  airRatePerKgInr: number | null;
   status: 'Draft' | 'InReview' | 'Published';
   authorId: string;
   authorName: string;
@@ -87,6 +88,7 @@ export interface LandedCostQuote {
   landedPerUnitAir: number;
   landedPerUnitSea: number;
   lines: LandedCostLine[];
+  orderTotalInr: number;
 }
 
 export interface LandedCostSettings {
@@ -151,14 +153,68 @@ export interface Order {
   quantity: number;
   unitPrice: number;
   amount: number;
+  taxPercent: number;
+  taxAmount: number;
+  refundAmount?: number | null;
   currency: string;
   gateway: string;
-  status: 'Pending' | 'Paid';
+  status: OrderStatus;
   shippingAddress?: UserAddress | null;
   gatewayOrderId?: string | null;
   gatewayPaymentId?: string | null;
   createdAt: string;
   paidAt?: string | null;
+  cancelledAt?: string | null;
+  carrier?: string | null;
+  trackingNumber?: string | null;
+  shippedAt?: string | null;
+  gatewayRefundId?: string | null;
+  refundedAt?: string | null;
+  refundRequest?: RefundRequest | null;
+}
+
+export type OrderStatus = 'Pending' | 'Paid' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled' | 'Refunded';
+
+/** Statuses an admin can move an order to next, mirroring OrderStatus.CanMove on the backend. Refunds go through the refund action instead. */
+export const NEXT_ORDER_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  Pending: ['Cancelled'],
+  Paid: ['Processing', 'Cancelled'],
+  Processing: ['Shipped', 'Cancelled'],
+  Shipped: ['Delivered'],
+  Delivered: [],
+  Cancelled: [],
+  Refunded: [],
+};
+
+export interface EmailSettings {
+  host: string;
+  port: number;
+  enableSsl: boolean;
+  userName: string;
+  hasPassword: boolean;
+  fromAddress: string;
+  fromName: string;
+  consoleFallback: boolean;
+  ready: boolean;
+  updatedAt?: string | null;
+}
+
+export interface UpdateEmailSettingsRequest {
+  host: string;
+  port: number;
+  enableSsl: boolean;
+  userName: string;
+  password: string | null;
+  fromAddress: string;
+  fromName: string;
+  consoleFallback: boolean;
+}
+
+export interface HealthStatus {
+  status: string;
+  api: string;
+  database: string;
+  checkedAt: string;
 }
 
 export interface CheckoutResult {
@@ -193,6 +249,50 @@ export interface Dashboard {
   revenue: number;
 }
 
+export interface RefundRequest {
+  status: 'Requested' | 'Rejected' | 'Refunded';
+  reason: string;
+  requestedAt: string;
+  reviewedAt?: string | null;
+  reviewNote?: string | null;
+}
+
+export interface MemberOrder {
+  id: string;
+  articleTitle: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  currency: string;
+  gateway: string;
+  status: OrderStatus;
+  shippingAddress?: UserAddress | null;
+  carrier?: string | null;
+  trackingNumber?: string | null;
+  createdAt: string;
+  canDownloadInvoice: boolean;
+  canRequestRefund: boolean;
+  refundRequest?: RefundRequest | null;
+}
+
+export interface Analytics {
+  totalOrders: number;
+  ordersByStatus: Record<string, number>;
+  revenue: number;
+  refunded: number;
+  abandonedCheckouts: number;
+  warnings: string[];
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actorEmail: string;
+  action: string;
+  target: string;
+  details: string;
+}
+
 export interface ArticleRequest {
   title: string;
   summary: string;
@@ -205,9 +305,10 @@ export interface ArticleRequest {
   supplierName: string;
   supplierLocation: string;
   hsCode: string;
-  factoryPriceCny: number;
   weightKgPerUnit: number;
   cbmPerUnit: number;
+  seaRatePerCbmInr?: number | null;
+  airRatePerKgInr?: number | null;
   soldCount: number;
 }
 
@@ -243,5 +344,8 @@ export const Perm = {
   usersManage: 'users.manage',
   rolesManage: 'roles.manage',
   paymentsManage: 'payments.manage',
+  emailManage: 'email.manage',
+  ordersRefund: 'orders.refund',
+  auditView: 'audit.view',
 } as const;
 

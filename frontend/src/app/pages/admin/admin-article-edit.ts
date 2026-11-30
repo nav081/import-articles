@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { Api, errorMessage } from '../../core/api';
 import { Article, ArticleImage, ArticleRequest, Category, FaqItem, PriceTier } from '../../core/models';
 
@@ -58,9 +59,10 @@ import { Article, ArticleImage, ArticleRequest, Category, FaqItem, PriceTier } f
       <div class="field"><label for="supplier">Supplier name</label><input id="supplier" name="supplier" [(ngModel)]="form.supplierName" /></div>
       <div class="field"><label for="location">Supplier location</label><input id="location" name="location" [(ngModel)]="form.supplierLocation" /></div>
       <div class="field"><label for="hs">HS code</label><input id="hs" name="hs" [(ngModel)]="form.hsCode" /></div>
-      <div class="field"><label for="factory">Factory price (¥ per unit)</label><input id="factory" name="factory" type="number" min="0" step="0.01" [(ngModel)]="form.factoryPriceCny" /></div>
       <div class="field"><label for="weight">Weight per unit (kg)</label><input id="weight" name="weight" type="number" min="0" step="0.001" [(ngModel)]="form.weightKgPerUnit" /></div>
       <div class="field"><label for="cbm">Volume per unit (CBM)</label><input id="cbm" name="cbm" type="number" min="0" step="0.000001" [(ngModel)]="form.cbmPerUnit" /></div>
+      <div class="field"><label for="seaRate">Sea freight rate (₹ per CBM, blank = global)</label><input id="seaRate" name="seaRate" type="number" min="0" step="1" [(ngModel)]="form.seaRatePerCbmInr" /></div>
+      <div class="field"><label for="airRate">Air freight rate (₹ per kg, blank = global)</label><input id="airRate" name="airRate" type="number" min="0" step="1" [(ngModel)]="form.airRatePerKgInr" /></div>
       <div class="field"><label for="sold">Sold count (display)</label><input id="sold" name="sold" type="number" min="0" [(ngModel)]="form.soldCount" /></div>
 
       <div class="row" style="margin-top: 1rem">
@@ -118,13 +120,18 @@ export class AdminArticleEdit implements OnInit {
   form: ArticleRequest = this.emptyForm();
 
   ngOnInit(): void {
-    this.api.get<Category[]>('categories').subscribe((c) => this.categories.set(c));
     const id = this.route.snapshot.paramMap.get('id');
+    const categories = this.api.get<Category[]>('categories');
     if (id && id !== 'new') {
-      this.api.get<Article>(`articles/manage/${id}`).subscribe({
-        next: (a) => this.load(a),
+      forkJoin({ categories, article: this.api.get<Article>(`articles/manage/${id}`) }).subscribe({
+        next: ({ categories: list, article }) => {
+          this.categories.set(list);
+          this.load(article);
+        },
         error: (err) => this.report(errorMessage(err, 'Could not load this item.'), true),
       });
+    } else {
+      categories.subscribe((c) => this.categories.set(c));
     }
   }
 
@@ -232,24 +239,25 @@ export class AdminArticleEdit implements OnInit {
   private load(a: Article): void {
     this.id = a.id;
     this.images.set(a.images);
-    this.tagsText = a.tags.join(', ');
-    this.attributesText = a.attributes.join('\n');
+    this.tagsText = (a.tags ?? []).join(', ');
+    this.attributesText = (a.attributes ?? []).join('\n');
     this.form = {
       title: a.title,
-      summary: a.summary,
-      content: a.content,
+      summary: a.summary ?? '',
+      content: a.content ?? '',
       categoryId: a.categoryId,
-      tags: a.tags,
-      priceTiers: a.priceTiers.map((t) => ({ ...t })),
-      attributes: a.attributes,
-      faqs: a.faqs.map((f) => ({ ...f })),
-      supplierName: a.supplierName,
-      supplierLocation: a.supplierLocation,
-      hsCode: a.hsCode,
-      factoryPriceCny: a.factoryPriceCny,
-      weightKgPerUnit: a.weightKgPerUnit,
-      cbmPerUnit: a.cbmPerUnit,
-      soldCount: a.soldCount,
+      tags: a.tags ?? [],
+      priceTiers: (a.priceTiers ?? []).map((t) => ({ ...t })),
+      attributes: a.attributes ?? [],
+      faqs: (a.faqs ?? []).map((f) => ({ ...f })),
+      supplierName: a.supplierName ?? '',
+      supplierLocation: a.supplierLocation ?? '',
+      hsCode: a.hsCode ?? '',
+      weightKgPerUnit: a.weightKgPerUnit ?? 0,
+      cbmPerUnit: a.cbmPerUnit ?? 0,
+      seaRatePerCbmInr: a.seaRatePerCbmInr,
+      airRatePerKgInr: a.airRatePerKgInr,
+      soldCount: a.soldCount ?? 0,
     };
   }
 
@@ -271,7 +279,6 @@ export class AdminArticleEdit implements OnInit {
       supplierName: '',
       supplierLocation: '',
       hsCode: '',
-      factoryPriceCny: 0,
       weightKgPerUnit: 0,
       cbmPerUnit: 0,
       soldCount: 0,

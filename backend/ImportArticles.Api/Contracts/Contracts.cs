@@ -11,6 +11,10 @@ public record UserDto(string Id, string Email, string DisplayName, bool IsActive
 
 public record AuthResponse(string Token, UserDto User);
 
+public record ForgotPasswordRequest(string Email);
+
+public record ResetPasswordRequest(string Email, string Otp, string NewPassword);
+
 public record ArticleRequest(
     string Title,
     string Summary,
@@ -23,10 +27,11 @@ public record ArticleRequest(
     string SupplierName,
     string SupplierLocation,
     string HsCode,
-    decimal FactoryPriceCny,
     decimal WeightKgPerUnit,
     decimal CbmPerUnit,
-    int SoldCount);
+    int SoldCount,
+    decimal? SeaRatePerCbmInr = null,
+    decimal? AirRatePerKgInr = null);
 
 public record ListResponse<T>(IReadOnlyList<T> Items, long Total, int Page, int PageSize);
 
@@ -52,7 +57,8 @@ public record LandedCostQuote(
     decimal UnitPriceInr,
     decimal LandedPerUnitAir,
     decimal LandedPerUnitSea,
-    IReadOnlyList<LandedCostLine> Lines);
+    IReadOnlyList<LandedCostLine> Lines,
+    decimal OrderTotalInr);
 
 public record CompanyInfoDto(
     string Name,
@@ -107,5 +113,68 @@ public record PaymentGatewayDto(
     DateTime? UpdatedAt);
 
 public record UpdatePaymentSettingsRequest(bool Enabled, string? PublicKey, string? SecretKey, string? Environment);
+
+public record EmailSettingsDto(
+    string Host,
+    int Port,
+    bool EnableSsl,
+    string UserName,
+    bool HasPassword,
+    string FromAddress,
+    string FromName,
+    bool ConsoleFallback,
+    bool Ready,
+    DateTime? UpdatedAt);
+
+public record UpdateEmailSettingsRequest(
+    string Host,
+    int Port,
+    bool EnableSsl,
+    string UserName,
+    string? Password,
+    string FromAddress,
+    string FromName,
+    bool ConsoleFallback);
+
+public record SendTestEmailRequest(string To);
+
+public record UpdateOrderStatusRequest(string Status, string? Carrier = null, string? TrackingNumber = null);
+
+public record RefundRequestBody(string Reason);
+
+public record RejectRefundBody(string? Note);
+
+public record MemberRefundRequest(string Status, string Reason, DateTime RequestedAt, DateTime? ReviewedAt, string? ReviewNote);
+
+/// <summary>What a member sees of their own order. Gateway payment and refund identifiers are not included.</summary>
+public record MemberOrderDto(
+    string Id,
+    string ArticleTitle,
+    int Quantity,
+    decimal UnitPrice,
+    decimal Amount,
+    string Currency,
+    string Gateway,
+    string Status,
+    UserAddress? ShippingAddress,
+    string? Carrier,
+    string? TrackingNumber,
+    DateTime CreatedAt,
+    bool CanDownloadInvoice,
+    bool CanRequestRefund,
+    MemberRefundRequest? RefundRequest);
+
+
+public record AnalyticsDto(
+    int TotalOrders,
+    IReadOnlyDictionary<string, int> OrdersByStatus,
+    decimal Revenue,
+    decimal Refunded,
+    int AbandonedCheckouts,
+    IReadOnlyList<string> Warnings);
+
+public record AuditEntryDto(string Id, DateTime At, string ActorEmail, string Action, string Target, string Details);
+
+public record HealthDto(string Status, string Api, string Database, DateTime CheckedAt);
 
 public record DashboardDto(long PublishedArticles, long ArticlesInReview, long Drafts, long Members, long PaidOrders, decimal Revenue);

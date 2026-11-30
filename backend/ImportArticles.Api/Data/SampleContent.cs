@@ -21,29 +21,29 @@ public static class SampleContent
         var products = new[]
         {
             Priced(accessories, "Alcohol Cleaning Kit for Mobile Devices", "Non-woven alcohol wipes for cleaning phone screens and lenses.",
-                11852, factoryCny: 0.3m, weightKg: 0.002m, hs: "38089400", tiers: [(1, 1189m), (50, 25m), (100, 13m)],
+                11852, weightKg: 0.002m, hs: "38089400", tiers: [(1, 1189m), (50, 25m), (100, 13m)],
                 attributes: ["Material: Non-woven fabric", "Weight: 2 grams", "Package size: 4x4 cm and 5x5 cm", "Brand: Jin Haicheng"],
                 supplierName: "Shenzhen Jinhai Cheng Digital Accessories Co., Ltd."),
             Priced(accessories, "Magnetic Three-in-One Stylus Pen for Tablets", "Magnetic stylus with tip replacement for tablets.",
-                126094, factoryCny: 2m, weightKg: 0.01m, hs: "96081000", tiers: [(1, 1227m), (50, 62m), (100, 50m)],
+                126094, weightKg: 0.01m, hs: "96081000", tiers: [(1, 1227m), (50, 62m), (100, 50m)],
                 attributes: ["Weight: 10 g"]),
             Priced(accessories, "Apple Pencil Replacement Nib", "Replacement nibs for stylus pens, sold in bulk.",
-                72284, factoryCny: 1m, weightKg: 0.001m, hs: "96081000", tiers: [(1, 1204m), (50, 34m), (100, 25m)],
+                72284, weightKg: 0.001m, hs: "96081000", tiers: [(1, 1204m), (50, 34m), (100, 25m)],
                 attributes: ["Weight: 1 g"]),
             Priced(accessories, "115-in-1 Precision Screwdriver Set", "Multi-bit precision screwdriver kit for phone and laptop repair.",
-                36229, factoryCny: 9m, weightKg: 0.38m, hs: "82059000", tiers: [(1, 1107m), (50, 225m), (100, 216m)],
+                36229, weightKg: 0.38m, hs: "82059000", tiers: [(1, 1107m), (50, 225m), (100, 216m)],
                 attributes: ["Weight: 380 g"]),
             Priced(accessories, "Category 5E Twisted Pair Network Cable 1.5m", "Cat5e patch cable for home and office networks.",
-                21147, factoryCny: 1m, weightKg: 0.018m, hs: "85444290", tiers: [(1, 945m), (50, 63m), (100, 54m)],
+                21147, weightKg: 0.018m, hs: "85444290", tiers: [(1, 945m), (50, 63m), (100, 54m)],
                 attributes: ["Length: 1.5 m", "Weight: 18 g"]),
             Priced(accessories, "HD Computer Camera with Built-in Microphone", "USB webcam with HD video and a built-in microphone.",
-                12008, factoryCny: 60m, weightKg: 0.1m, hs: "85258990", tiers: [(1, 2531m), (50, 1373m), (100, 1361m)],
+                12008, weightKg: 0.1m, hs: "85258990", tiers: [(1, 2531m), (50, 1373m), (100, 1361m)],
                 attributes: ["Weight: 100 g"]),
             Priced(accessories, "Type-C to 3.5mm Audio Adapter", "USB-C to 3.5mm headphone adapter with audio decoding.",
-                56839, factoryCny: 3m, weightKg: 0.06m, hs: "85183000", tiers: [(1, 635m), (50, 71m), (100, 62m)],
+                56839, weightKg: 0.06m, hs: "85183000", tiers: [(1, 635m), (50, 71m), (100, 62m)],
                 attributes: ["Weight: 60 g"]),
             Priced(accessories, "Yiteng In-Ear Wired Headphones with Microphone", "Wired in-ear earphones with inline microphone.",
-                14872, factoryCny: 3m, weightKg: 0.035m, hs: "85183000", tiers: [(1, 1235m), (50, 71m), (100, 59m)],
+                14872, weightKg: 0.035m, hs: "85183000", tiers: [(1, 1235m), (50, 71m), (100, 59m)],
                 attributes: ["Weight: 35 g"]),
         };
 
@@ -81,14 +81,13 @@ public static class SampleContent
     }
 
     private static Article Priced(
-        Category category, string title, string summary, int soldCount, decimal factoryCny, decimal weightKg, string hs,
+        Category category, string title, string summary, int soldCount, decimal weightKg, string hs,
         (int MinQuantity, decimal Price)[] tiers, string[] attributes, string supplierName = "")
     {
         var article = Base(category, title, summary, soldCount);
         article.Tags = ["landed cost", "China sourcing"];
         article.PriceTiers = tiers.Select(t => new PriceTier { MinQuantity = t.MinQuantity, UnitPriceInr = t.Price }).ToList();
         article.Attributes = attributes.ToList();
-        article.FactoryPriceCny = factoryCny;
         article.WeightKgPerUnit = weightKg;
         article.CbmPerUnit = 0.001m;
         article.HsCode = hs;

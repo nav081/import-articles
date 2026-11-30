@@ -48,4 +48,18 @@ public class StripeGateway : IPaymentGateway
         var paid = session.PaymentStatus == "paid";
         return new PaymentConfirmation(paid, session.PaymentIntentId);
     }
+
+    public async Task<string> RefundAsync(PaymentSettings settings, Order order, decimal amount, CancellationToken ct)
+    {
+        if (order.GatewayPaymentId is null) throw new PaymentException("This order has no Stripe payment to refund.");
+
+        var service = new Stripe.RefundService(new Stripe.StripeClient(settings.SecretKey));
+        var refund = await service.CreateAsync(new Stripe.RefundCreateOptions
+        {
+            PaymentIntent = order.GatewayPaymentId,
+            Amount = MinorUnits.From(amount),
+            Metadata = new Dictionary<string, string> { ["orderId"] = order.Id },
+        }, cancellationToken: ct);
+        return refund.Id;
+    }
 }

@@ -220,14 +220,12 @@ public class ArticlesController(AppDb db, AccessService access, ImageStorage ima
 
     private static readonly ProjectionDefinition<Article> PublicCardProjection =
         Builders<Article>.Projection.Exclude(a => a.Content)
-            .Exclude(a => a.FactoryPriceCny)
             .Exclude(a => a.WeightKgPerUnit)
             .Exclude(a => a.CbmPerUnit);
 
     /// <summary>Supplier cost inputs stay hidden from buyers. They see the landed-cost quote instead.</summary>
     private static void StripCostInputs(Article article)
     {
-        article.FactoryPriceCny = 0;
         article.WeightKgPerUnit = 0;
         article.CbmPerUnit = 0;
     }
@@ -262,7 +260,8 @@ public class ArticlesController(AppDb db, AccessService access, ImageStorage ima
     {
         if (string.IsNullOrWhiteSpace(request.Title))
             return BadRequest(new { error = "Title is required." });
-        if (request.FactoryPriceCny < 0 || request.WeightKgPerUnit < 0 || request.CbmPerUnit < 0 || request.SoldCount < 0)
+        if (request.WeightKgPerUnit < 0 || request.CbmPerUnit < 0 || request.SoldCount < 0
+            || request.SeaRatePerCbmInr < 0 || request.AirRatePerKgInr < 0)
             return BadRequest(new { error = "Costs, weights and sold count cannot be negative." });
 
         var category = await db.Categories.Find(c => c.Id == request.CategoryId).FirstOrDefaultAsync(ct);
@@ -294,9 +293,10 @@ public class ArticlesController(AppDb db, AccessService access, ImageStorage ima
         article.SupplierName = request.SupplierName?.Trim() ?? "";
         article.SupplierLocation = request.SupplierLocation?.Trim() ?? "";
         article.HsCode = request.HsCode?.Trim() ?? "";
-        article.FactoryPriceCny = request.FactoryPriceCny;
         article.WeightKgPerUnit = request.WeightKgPerUnit;
         article.CbmPerUnit = request.CbmPerUnit;
+        article.SeaRatePerCbmInr = request.SeaRatePerCbmInr;
+        article.AirRatePerKgInr = request.AirRatePerKgInr;
         article.SoldCount = request.SoldCount;
         article.UpdatedAt = DateTime.UtcNow;
         return null;

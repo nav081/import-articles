@@ -14,6 +14,9 @@ public static class Permissions
     public const string UsersManage = "users.manage";
     public const string RolesManage = "roles.manage";
     public const string PaymentsManage = "payments.manage";
+    public const string EmailManage = "email.manage";
+    public const string OrdersRefund = "orders.refund";
+    public const string AuditView = "audit.view";
 
     public const string AdminRoleName = "Admin";
     public const string MemberRoleName = "Member";
@@ -30,6 +33,9 @@ public static class Permissions
         [UsersManage] = "Manage members, their roles and status",
         [RolesManage] = "Create roles and assign permissions",
         [PaymentsManage] = "Enable payment gateways and manage their API keys",
+        [EmailManage] = "Configure the mail server used to send password reset codes",
+        [OrdersRefund] = "Refund paid orders through the payment gateway",
+        [AuditView] = "View the audit log of admin changes",
     };
 
     public static readonly IReadOnlyDictionary<string, (string Description, string[] Permissions)> DefaultRoles =

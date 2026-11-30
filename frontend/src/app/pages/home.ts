@@ -15,27 +15,35 @@ const PAGE_SIZE = 12;
 
     <div class="product-grid">
       @for (a of articles(); track a.id) {
-        <a class="product-card" [routerLink]="['/articles', a.slug]">
-          <div class="product-thumb">
-            @if (a.images[0]; as img) {
-              <img [src]="img.url" [alt]="a.title" loading="lazy" />
-            } @else {
-              <span class="muted">No image</span>
+        <div class="product-card">
+          <a class="product-link" [routerLink]="['/articles', a.slug]">
+            <div class="product-thumb">
+              @if (a.images[0]; as img) {
+                <img [src]="img.url" [alt]="a.title" loading="lazy" />
+              } @else {
+                <span class="muted">No image</span>
+              }
+            </div>
+            <div class="product-body">
+              <span class="badge">{{ a.categoryName }}</span>
+              <h3>{{ a.title }}</h3>
+              @if (lowest(a); as low) {
+                <p class="muted small">{{ formatCount(a.soldCount) }}+ sold</p>
+                <p class="price">from <strong>{{ formatInr(low.unitPriceInr) }}</strong>
+                  <span class="muted">{{ site.cny(low.unitPriceInr) }}</span></p>
+                <p class="muted small">{{ low.minQuantity }}+ pcs</p>
+              } @else {
+                <p class="muted small">{{ a.summary }}</p>
+              }
+            </div>
+          </a>
+          <div class="product-actions">
+            <a class="btn btn-ghost btn-sm" [routerLink]="['/articles', a.slug]">View</a>
+            @if (lowest(a)) {
+              <a class="btn btn-sm" [routerLink]="['/articles', a.slug]" fragment="buy">Buy</a>
             }
           </div>
-          <div class="product-body">
-            <span class="badge">{{ a.categoryName }}</span>
-            <h3>{{ a.title }}</h3>
-            @if (lowest(a); as low) {
-              <p class="muted small">{{ formatCount(a.soldCount) }}+ sold</p>
-              <p class="price">from <strong>{{ formatInr(low.unitPriceInr) }}</strong>
-                <span class="muted">{{ site.cny(low.unitPriceInr) }}</span></p>
-              <p class="muted small">{{ low.minQuantity }}+ pcs</p>
-            } @else {
-              <p class="muted small">{{ a.summary }}</p>
-            }
-          </div>
-        </a>
+        </div>
       } @empty {
         @if (!loading()) {
           <p class="muted">No items found.</p>
@@ -52,6 +60,11 @@ const PAGE_SIZE = 12;
       <div #sentinel class="sentinel"></div>
     </div>
   `,
+  styles: [`
+    .product-link { display: flex; flex-direction: column; flex: 1; color: inherit; text-decoration: none; }
+    .product-actions { display: flex; gap: .5rem; margin-top: .6rem; }
+    .product-actions .btn { flex: 1; text-align: center; }
+  `],
 })
 export class Home implements OnInit, AfterViewInit {
   private readonly api = inject(Api);

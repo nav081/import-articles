@@ -32,6 +32,12 @@ import { Perm } from '../../core/models';
         @if (auth.has(perm.paymentsManage)) {
           <a routerLink="/admin/payments" routerLinkActive="active">Payments</a>
         }
+        @if (auth.has(perm.emailManage)) {
+          <a routerLink="/admin/email" routerLinkActive="active">Email</a>
+        }
+        @if (auth.has(perm.auditView)) {
+          <a routerLink="/admin/audit" routerLinkActive="active">Audit log</a>
+        }
         <a routerLink="/" class="back">← Back to store</a>
       </nav>
       <section>
